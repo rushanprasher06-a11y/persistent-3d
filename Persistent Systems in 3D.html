@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Persistent Systems in 3D</title>
+<style>
+:root{--bg:#f3f5f8;--ink:#14202b;--mut:#5b6b7a;--card:rgba(255,255,255,.88);--line:#c9d3dd;--acc:#0f7a64;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d141b;--ink:#e8eef4;--mut:#93a4b4;--card:rgba(22,33,43,.88);--line:#2a3947;--acc:#34d3a6;--on:#06201a}}
+:root[data-theme="dark"]{--bg:#0d141b;--ink:#e8eef4;--mut:#93a4b4;--card:rgba(22,33,43,.88);--line:#2a3947;--acc:#34d3a6;--on:#06201a}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0}
+.sub{font-size:13px;color:var(--mut)}
+nav{display:flex;gap:6px;padding:8px 16px;flex-wrap:wrap}
+nav button,#ctl button{font:600 13px Georgia,serif;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+nav button.on,#ctl button.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+main{position:relative;flex:1;min-height:0}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;white-space:nowrap;padding:2px 6px;border-radius:6px;background:var(--card);border:1px solid var(--line)}
+.lb.w{border-style:dashed;color:var(--mut);font-weight:400}
+#card{position:absolute;left:12px;bottom:12px;max-width:min(340px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;backdrop-filter:blur(6px)}
+#card b{font-size:15px}#card p{margin:6px 0 0;font-size:13px;line-height:1.45}
+#tg{font-size:11px;margin-left:8px;color:var(--acc);font-weight:700}
+#ctl{position:absolute;right:12px;top:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:min(260px,60%)}
+#ctl .note{font-size:12px;color:var(--mut);text-align:right}
+#ctl .idx{font-size:34px;font-weight:700;color:var(--acc);line-height:1}
+#hint{position:absolute;left:12px;top:10px;font-size:12px;color:var(--mut)}
+</style></head><body>
+<header><h1>Persistent Systems in 3D</h1><span class="sub">FY26 revenue $1,654M · 27,502 people · 18 countries · maturity index 70.0 / 100 (student assessment)</span></header>
+<nav id="tabs"></nav>
+<main><canvas id="c"></canvas><div id="labels"></div><div id="hint">Drag to rotate · scroll to zoom · click objects</div><div id="ctl"></div><div id="card" hidden><b id="ct"></b><span id="tg"></span><p id="cx"></p></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),c=$('#c'),lab=$('#labels'),ctl=$('#ctl');
+const ren=new THREE.WebGLRenderer({canvas:c,antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const cam=new THREE.PerspectiveCamera(45,1,.1,200),ray=new THREE.Raycaster(),clk=new THREE.Clock();
+let S=null,yaw=.5,pitch=.35,dist=24,auto=true,tgt=new THREE.Vector3(),timer=null,tabs=[];
+const COL={teal:0x1fa98a,blue:0x4c6ef5,amber:0xf59f00,gray:0x8a99a8,ink:0x20303f};
+function resize(){const r=c.parentElement.getBoundingClientRect();ren.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);
+function mk(){const s=new THREE.Scene();s.add(new THREE.AmbientLight(0xffffff,.75));const d=new THREE.DirectionalLight(0xffffff,.8);d.position.set(6,12,8);s.add(d);Object.assign(s,{pick:[],labels:[],want:new THREE.Vector3(),tick:()=>{},ui:()=>{},dist:24});return s}
+function label(s,t,p,w){const e=document.createElement('div');e.className='lb'+(w?' w':'');e.textContent=t;e.hidden=true;lab.appendChild(e);s.labels.push({e,p})}
+function mesh(s,g,col,p,info,wire,o={}){const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:wire?COL.gray:col,wireframe:!!wire,roughness:.5,metalness:.1,transparent:true,opacity:wire?.9:(o.op||1),emissive:o.glow?col:0x000000,emissiveIntensity:o.glow||0}));m.position.set(...p);if(info){m.userData.i=info;s.pick.push(m)}s.add(m);return m}
+function card(i){$('#card').hidden=!i;if(!i)return;$('#ct').textContent=i[0];$('#tg').textContent=i[2]||'';$('#cx').textContent=i[1]}
+
+/* ---------- Tab 1: journey ---------- */
+function journey(){const s=mk();
+const D=[
+["1990","Founded in Pune","Incorporated in 1990 as a small software firm in Pune.","Documented"],
+["Services","Engineering for clients","Building software products and systems for clients in software and hi-tech, banking and insurance, and healthcare and life sciences.","Documented"],
+["Cloud","Modernising old systems","Moving legacy systems to the cloud, with long Premier-level partnerships at Google Cloud and AWS and work across Microsoft.","Company-reported"],
+["Platforms","Owned AI platforms","SASVA for the software lifecycle, iAURA for data readiness and GenAI Hub for managing AI tools and agents.","Documented"],
+["Agentic","3C and agents","Core, Context and Coordination, with human approval, and 500+ agents running for clients as reported in the annual report.","Company-reported"],
+["2026","Nagarro deal","Acquisition announced June 2026 at about €1.27B enterprise value, about 94% of shares secured by Q2 FY27, closing expected by early 2027. Combined group about $2.9B a year.","Pending close"]];
+const pts=[],P=[];
+D.forEach((d,i)=>{const x=-12.5+i*5,y=i*1.3,z=Math.sin(i*1.1)*2.2,last=i==5;
+ const col=new THREE.Color(COL.blue).lerp(new THREE.Color(COL.teal),i/5).getHex();
+ mesh(s,new THREE.CylinderGeometry(.25,.25,y+3,12),COL.gray,[x,(y-3)/2,z],null,false,{op:.5});
+ const m=mesh(s,new THREE.CylinderGeometry(1.8,1.8,.5,6),col,[x,y,z],d.slice(1),last,{glow:last?0:.15});P.push(m);
+ pts.push(new THREE.Vector3(x,y+.6,z));label(s,d[0],new THREE.Vector3(x,y+1.4,z),last)});
+const cur=new THREE.CatmullRomCurve3(pts);
+s.add(new THREE.Mesh(new THREE.TubeGeometry(cur,80,.06,8),new THREE.MeshBasicMaterial({color:COL.teal,transparent:true,opacity:.6})));
+const orb=new THREE.Mesh(new THREE.SphereGeometry(.28,16,16),new THREE.MeshBasicMaterial({color:COL.amber}));s.add(orb);
+s.tick=t=>{orb.position.copy(cur.getPoint((t*.07)%1));P.forEach((m,i)=>{if(i<5)m.rotation.y=t*.3})};
+let k=0;const go=i=>{k=(i+6)%6;s.want.copy(P[k].position);card(D[k].slice(1).concat([]).length?[D[k][1],D[k][2],D[k][3]]:null)};
+s.dist=22;s.pickCb=m=>{k=P.indexOf(m);if(k>=0)s.want.copy(m.position)};
+s.ui=()=>{btn('◀ Prev',()=>{stop();go(k-1)});btn('Next ▶',()=>{stop();go(k+1)});const b=btn('Auto tour',()=>{if(timer){stop();b.classList.remove('on')}else{b.classList.add('on');go(k);timer=setInterval(()=>go(k+1),3500)}});note('Click a hexagon to open a stage. The last stage is wireframe because the deal has not closed.')};
+s.want.set(0,3,0);return s}
+
+/* ---------- Tab 2: data flow ---------- */
+function flow(){const s=mk(),N={};
+const nd=(n,x,y,t,col,info,wire)=>{const g=t=='b'?new THREE.BoxGeometry(2.2,1.1,1.6):t=='s'?new THREE.SphereGeometry(.85,24,24):new THREE.BoxGeometry(4,1.1,2.6);
+ const m=mesh(s,g,col,[x,y,0],info,wire,{glow:t=='a'?.25:.1});N[n]=m;label(s,n,new THREE.Vector3(x,y+1.1,0),wire)};
+const X=[-10.5,-3.5,3.5,10.5];
+nd('Client data',X[0],1.2,'b',COL.blue,["Client data","Claims, code and documents that clients bring in.","Documented"]);
+nd('Internal data',X[0],-1.8,'b',COL.gray,["Internal data","Persistent’s own operational data. Not disclosed, so shown as inferred.","Inferred"],1);
+nd('ERP / SAP',X[1],3.6,'b',COL.blue,["ERP / SAP","SAP and ERP systems Persistent supports for clients.","Documented"]);
+nd('Internal ERP',X[1],1.2,'b',COL.gray,["Internal ERP","Persistent’s own ERP. Not disclosed, so shown as inferred.","Inferred"],1);
+nd('Salesforce',X[1],-1.2,'b',COL.blue,["Salesforce","Listed as a partner platform. Its role here is inferred.","Partner listed"]);
+nd('Cloud platforms',X[1],-3.6,'b',COL.blue,["Cloud platforms","AWS, Google Cloud and Microsoft Azure.","Documented"]);
+nd('Core',X[2],2.4,'a',COL.teal,["Core","The controlled base: access, policy, model routing and the cost of each model call.","3C layer"]);
+nd('Context',X[2],.4,'a',COL.teal,["Context","Knowledge graph, memory and a semantic layer, so every agent reads business terms the same way.","3C layer"]);
+nd('Coordination',X[2],-1.6,'a',COL.teal,["Coordination","Assigns work to agents and people, adds approval gates, updates systems of record and keeps an audit trail.","3C layer"]);
+const h=mesh(s,new THREE.TorusGeometry(1.5,.12,12,40),COL.amber,[X[2],-3.3,0],["Humans approve key steps","AI proposes, rules verify and humans decide where accountability matters.","Documented"]);h.rotation.x=Math.PI/2;label(s,'Humans approve',new THREE.Vector3(X[2],-4.2,0));
+[['Claims review',3.6],['Pricing',1.2],['Software delivery',-1.2],['Compliance',-3.6]].forEach(([n,y])=>nd(n,X[3],y,'s',COL.amber,[n,"A business decision supported by the Coordination layer.","Documented"]));
+const L=[['Client data','ERP / SAP'],['Client data','Salesforce'],['Client data','Cloud platforms'],['Internal data','Internal ERP'],['Internal data','Cloud platforms'],['ERP / SAP','Context'],['Internal ERP','Context'],['Salesforce','Context'],['Cloud platforms','Core'],['Core','Context'],['Context','Coordination'],['Coordination','Claims review'],['Coordination','Pricing'],['Coordination','Software delivery'],['Coordination','Compliance']];
+const dots=[],pg=new THREE.SphereGeometry(.14,10,10);
+L.forEach(([a,b],i)=>{const A=N[a].position,B=N[b].position,m=A.clone().lerp(B,.5);m.z+=(i%3-1)*1.6;m.y+=(i%2?.6:-.6);
+ const cu=new THREE.QuadraticBezierCurve3(A,m,B);
+ s.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cu.getPoints(30)),new THREE.LineBasicMaterial({color:COL.gray,transparent:true,opacity:.55})));
+ for(let j=0;j<3;j++){const d=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:COL.amber}));s.add(d);dots.push([d,cu,j/3])}});
+let sp=1,run=true;
+s.tick=t=>{if(run)dots.forEach(([d,cu,o])=>d.position.copy(cu.getPoint(((t*.12*sp)+o)%1)))};
+s.dist=26;
+s.ui=()=>{const p=btn('⏸ Pause',()=>{run=!run;p.textContent=run?'⏸ Pause':'▶ Play'});btn('Faster',()=>sp=Math.min(4,sp*1.6));btn('Slower',()=>sp=Math.max(.3,sp/1.6));note('Gold dots are data moving left to right. Grey wireframe boxes are inferred. All flow directions are inferred; only the 3C layers are documented.')};
+return s}
+
+/* ---------- Tab 3: maturity city ---------- */
+function city(){const s=mk();
+const D=[["Digital strategy",4,"Medium-high","3C strategy, $2bn run-rate aim and the Nagarro deal. Not 5: no disclosed digital investment tied to a roadmap."],
+["Technology adoption",4,"Medium","PiAssist for about 8,000 employees and SASVA in 30+ production uses. Outcome figures are self-reported."],
+["Data and analytics",3,"Low-medium","iAURA and the semantic layer are strong, but evidence describes client work. Internal data platform not disclosed."],
+["Process integration",3,"Low","PiAssist orchestrates across systems, but internal ERP is undisclosed and benefits have no numbers."],
+["Customer experience",3,"Low","Deepening accounts and a Marketplace, but no satisfaction or NPS data found."],
+["People and culture",4,"Medium-high","Persistent University certifications at scale and attrition at 12.3%."]];
+const T=[],cc={'Medium-high':COL.teal,'Medium':COL.blue,'Low-medium':COL.amber,'Low':COL.amber};
+D.forEach((d,i)=>{const a=i/6*Math.PI*2,x=Math.cos(a)*5.5,z=Math.sin(a)*5.5;
+ const m=mesh(s,new THREE.BoxGeometry(2,1,2),d[1]>3?COL.teal:COL.amber,[x,.6,z],[d[0]+': '+d[1]+' / 5',d[3]+' Confidence: '+d[2]+'.','Evidence-based score'],0,{glow:.12});
+ m.userData.t=d[1];m.userData.cur=d[1];m.userData.k=i;T.push(m);
+ const r=new THREE.Mesh(new THREE.RingGeometry(1.5,1.8,6),new THREE.MeshBasicMaterial({color:cc[d[2]],side:THREE.DoubleSide}));r.rotation.x=-Math.PI/2;r.position.set(x,.02,z);s.add(r);
+ const lb={e:null};label(s,d[0],new THREE.Vector3(x,0,z));m.userData.lb=s.labels[s.labels.length-1]});
+const base=new THREE.Mesh(new THREE.CylinderGeometry(8,8,.2,6),new THREE.MeshStandardMaterial({color:COL.ink,transparent:true,opacity:.18}));base.position.y=-.1;s.add(base);
+let idx;
+const upd=()=>{const sum=D.reduce((a,d,i)=>a+T[i].userData.t,0);idx.textContent=(sum/30*100).toFixed(1)};
+s.tick=()=>{T.forEach(m=>{const u=m.userData;u.cur+=(u.t-u.cur)*.06;const h=u.cur*1.3;m.scale.y=h;m.position.y=h/2;u.lb.p.set(m.position.x,h+.8,m.position.z)})};
+s.dist=19;
+s.ui=()=>{const l=document.createElement('div');l.className='note';l.textContent='Maturity index';ctl.appendChild(l);idx=document.createElement('div');idx.className='idx';ctl.appendChild(idx);
+ let on=false;const b=btn('What if internal evidence is found?',()=>{on=!on;b.classList.toggle('on',on);T[2].userData.t=on?4:3;T[3].userData.t=on?4:3;upd()});upd();
+ note('Tower height is the score. Ring colour is confidence. Toggling the button lifts Data and Process to 4, which moves the index from 70.0 to 76.7.')};
+s.want.set(0,2,0);return s}
+
+/* ---------- shell ---------- */
+function btn(t,f){const b=document.createElement('button');b.textContent=t;b.onclick=f;ctl.appendChild(b);return b}
+function note(t){const n=document.createElement('div');n.className='note';n.textContent=t;ctl.appendChild(n)}
+function stop(){clearInterval(timer);timer=null}
+const defs=[['1 · Digital journey',journey],['2 · Data flow',flow],['3 · Maturity city',city]],cache={};
+function show(i){stop();ctl.innerHTML='';card(null);if(S)S.labels.forEach(l=>l.e.hidden=true);
+ S=cache[i]||(cache[i]=defs[i][1]());dist=S.dist;tgt.copy(S.want);auto=true;S.ui();tabs.forEach((b,j)=>b.classList.toggle('on',j==i))}
+defs.forEach((d,i)=>{const b=document.createElement('button');b.textContent=d[0];b.onclick=()=>show(i);$('#tabs').appendChild(b);tabs.push(b)});
+let dn=0,lx,ly,mv=0;
+c.addEventListener('pointerdown',e=>{dn=1;mv=0;lx=e.clientX;ly=e.clientY;auto=false;c.setPointerCapture(e.pointerId)});
+c.addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-lx,dy=e.clientY-ly;mv+=Math.abs(dx)+Math.abs(dy);lx=e.clientX;ly=e.clientY;yaw-=dx*.006;pitch=Math.max(-.2,Math.min(1.2,pitch+dy*.006))});
+c.addEventListener('pointerup',e=>{dn=0;if(mv<6){const r=c.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);const h=ray.intersectObjects(S.pick,false)[0];if(h){card(h.object.userData.i);S.pickCb&&S.pickCb(h.object)}else card(null)}});
+c.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(8,Math.min(45,dist*(1+e.deltaY*.001)))},{passive:false});
+function loop(){requestAnimationFrame(loop);const t=clk.getElapsedTime();if(auto)yaw+=.0018;tgt.lerp(S.want,.05);
+ cam.position.set(tgt.x+dist*Math.sin(yaw)*Math.cos(pitch),tgt.y+dist*Math.sin(pitch),tgt.z+dist*Math.cos(yaw)*Math.cos(pitch));cam.lookAt(tgt);
+ S.tick(t);const w=c.clientWidth,h=c.clientHeight;
+ S.labels.forEach(l=>{const v=l.p.clone().project(cam);l.e.hidden=v.z>1;l.e.style.left=(v.x*.5+.5)*w+'px';l.e.style.top=(-v.y*.5+.5)*h+'px'});
+ ren.render(S,cam)}
+resize();show(0);loop();
+</script></body></html>
